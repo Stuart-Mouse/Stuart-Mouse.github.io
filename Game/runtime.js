@@ -2017,9 +2017,8 @@ jai_imports.glGetActiveUniform = (program, index, name_buffer_count, out_name_le
     
     // set name_length and name_buffer_data
     {
-        data_view.setUint32(Number(out_name_length), source.length, true);
-        
         const source = text_encoder.encode(result.name);
+        data_view.setUint32(Number(out_name_length), source.length, true);
         const destination = new Uint8Array(jai_exports.memory.buffer, Number(name_buffer_data), Number(source.length));
         destination.set(source);
     }

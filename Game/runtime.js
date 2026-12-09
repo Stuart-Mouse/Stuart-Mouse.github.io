@@ -2007,6 +2007,23 @@ jai_imports.glGetIntegerv   = (pname, data) => { new DataView(jai_exports.memory
 jai_imports.glGetShaderiv   = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getShaderParameter(get_object_from_handle(shader), pname), true); };
 jai_imports.glGetProgramiv  = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getProgramParameter(get_object_from_handle(shader), pname), true); };
 jai_imports.glFramebufferTexture2D = (target, attachment, textarget, handle, level) => { gl.framebufferTexture2D(target, attachment, textarget, get_object_from_handle(handle), level); };
+jai_imports.glGetActiveUniform = (program, index, name_buffer_count, out_name_length, out_size, out_type, name_buffer_data) => { 
+    const prog = get_object_from_handle(program);
+    const result = gl.getActiveUniform(prog, index);
+    
+    const data_view = new DataView(jai_exports.memory.buffer);
+    data_view.setInt32(Number(out_size), result.size, true);
+    data_view.setUint32(Number(out_type), result.type, true);
+    
+    // set name_length and name_buffer_data
+    {
+        data_view.setUint32(Number(out_name_length), source.length, true);
+        
+        const source = text_encoder.encode(result.name);
+        const destination = new Uint8Array(jai_exports.memory.buffer, Number(name_buffer_data), Number(source.length));
+        destination.set(source);
+    }
+};
 
 jai_imports.glGetAttribLocation = (program, name_count, name_data, name_is_constant) => {
     const prog = get_object_from_handle(program);

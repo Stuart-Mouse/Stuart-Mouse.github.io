@@ -75,9 +75,9 @@ colors: {
     },
     "enemy": {
         keyframes: {
-            { 0xff6666cc, 0.0 },
-            { 0xffccccff, 0.5 },
-            { 0xff6666cc, 1.0 }
+            { 0xff222244, 0.0 },
+            { 0xff4444ff, 0.5 },
+            { 0xff222244, 1.0 }
         },
         duration: 1.0
     },

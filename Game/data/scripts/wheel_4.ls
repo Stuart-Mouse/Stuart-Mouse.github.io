@@ -49,6 +49,6 @@ update: {
     // materials.checkerboard.parameters = .{ 
     //     time = sin(time)
     // };
-    // materials.checkerboard.parameters.time = sin(time);
+    materials.checkerboard.parameters.time = sin(time);
     materials.diagonal_stripes.parameters.time = cos(time) * 3;
 }

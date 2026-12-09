@@ -14,7 +14,7 @@ update: {
     //     // TODO: create marker entity to use which does not inherently move
     //     center := wheel.position;
         
-    //     wheel_radius :: 5.0?
+    //     wheel_radius :: 5.0;
         
     //     // TODO: need to be able to do immediate-mode platform entities, or else just set up the entities in the init block
     //     cycle_offset := random_float(0, 1);

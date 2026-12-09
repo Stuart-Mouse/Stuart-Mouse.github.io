@@ -9,7 +9,7 @@ init: {
 
 update: {
     {
-        platform_range :: Vector2.{ 0, 1 }?;
+        platform_range :: Vector2.{ 0, 1 };
         
         cycle_lerp := cycle_over_random(time, 3, 7, true, true);
         
@@ -17,11 +17,11 @@ update: {
         set_next_offset(moving_2, .{ 0, -moving_1.offset_next.y });
     }
     
-    enemy_range :: Vector2.{ 1.5, 1.5 }?;
+    enemy_range :: Vector2.{ 1.5, 1.5 };
     input_vec2("enemy_range", enemy_range);
     
     // TODO: The following should work, but it doesn't. Probably not evaluating the malleable literal properly...
-    // enemy_range := input_vec2("enemy_range", Vector2.{ 1.5, 1.5 }?);
+    // enemy_range := input_vec2("enemy_range", Vector2.{ 1.5, 1.5 });
     
     for members_of(orbiters) {
         cycle_time := random_float(2, 4);

@@ -1,0 +1,23 @@
+
+entries: [
+    [ 0, "platform_width", 1.0 ],
+    [ 0, "radius", 4.0 ],
+    [ 0, "cycle_time", 8.0 ],
+    [ 0, "platform_width", 1.5 ],
+    [ 0, "radius", 4.0 ],
+    [ 0, "cycle_time", 5.0 ],
+    [ 0, "platform_width", 1.5 ],
+    [ 0, "radius", 4.0 ],
+    [ 0, "cycle_time", 5.0 ],
+    [ 0, "orbital_count", 6 ],
+    [ 0, "orbital_count", 5 ],
+    [ 0, "orbital_count", 5 ],
+    [ 6580684698128351878, "radius", 2.0 ],
+    [ 6580684698128351878, "cycle_time_min", 2.0 ],
+    [ 6580684698128351878, "cycle_time_max", 4.0 ],
+    [ 3404946393839612525, "radius", 2.0 ],
+    [ 3404946393839612525, "cycle_time_min", 4.0 ],
+    [ 3404946393839612525, "cycle_time_max", 4.0 ],
+    [ 6580684698128351878, "direction", -1 ],
+    [ 3404946393839612525, "direction", 0 ]
+]

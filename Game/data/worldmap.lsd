@@ -15,6 +15,7 @@ worldmap: {
         },
         "b2": {
             name: "b2",
+            materials: { "diagonal_stripes", "checkerboard", "vertical_stripes", "triangles" },
         },
         "b3": {
             name: "b3",

@@ -1,3 +1,9 @@
+/*
+    The fundamental idea here is that we have some points distributed along a line A, and then a sine wave pattern B overlaid such that its peaks move with the points along A.
+    Variations on this may modify the basic line A, change the number of overlaid waves, change the type of entity (platform or enemy) moving along each line, etc. 
+*/
+
+
 fireball_id       :: find_entity_template_index_by_name("Fireball");
 large_fireball_id :: find_entity_template_index_by_name("Large Fireball");
 
@@ -6,15 +12,15 @@ screen_y :: 28.0;
 
 update: {
     for marker: members_of(platform_stream) {
-        marker->wave_height       :: random_float(0.5, 2);
-        marker->wave_frequency    :: random_int(3, 4).(float);
+        marker->wave_height                 :: random_float(0.5, 2);
+        marker->wave_frequency              :: random_int(3, 4).(float);
         
-        marker->platform_width           :: 1.5;
-        marker->platform_count           :: 5;
-        marker->platform_wiggle_distance :: 1.0;
+        marker->platform_width              :: 1.5;
+        marker->platform_count              :: 5;
+        marker->platform_wiggle_distance    :: 1.0;
         
-        marker->cycle_time_min :: 8.0;
-        marker->cycle_time_max :: 10.0;
+        marker->cycle_time_min              :: 8.0;
+        marker->cycle_time_max              :: 10.0;
         
         platform_y := marker.position.y;
         platform_count := marker->platform_count.(int);
@@ -42,14 +48,14 @@ update: {
     }
     
     for marker: members_of(fireball_stream) {
-        marker->wave_height       :: random_float(0.5, 2);
-        marker->wave_frequency    :: random_int(3, 4).(float);
+        marker->wave_height                 :: random_float(0.5, 2);
+        marker->wave_frequency              :: random_int(3, 4).(float);
         
-        marker->fireball_count           :: random_int(4, 7);
-        marker->fireball_wiggle_distance :: 1.0;
+        marker->fireball_count              :: random_int(4, 7);
+        marker->fireball_wiggle_distance    :: 1.0;
         
-        marker->cycle_time_min :: 4.0;
-        marker->cycle_time_max :: 7.0;
+        marker->cycle_time_min              :: 4.0;
+        marker->cycle_time_max              :: 7.0;
         
         fireball_y     := marker.position.y;
         fireball_count := marker->fireball_count.(int);
@@ -77,15 +83,15 @@ update: {
     
     
     for marker: members_of(mixed_stream) {
-        marker->platform_wave_height       :: random_float(0.5, 2);
-        marker->platform_wave_frequency    :: random_int(3, 4).(float);
+        marker->platform_wave_height        :: random_float(0.5, 2);
+        marker->platform_wave_frequency     :: random_int(3, 4).(float);
         
-        marker->platform_width           :: 1.5;
-        marker->platform_count           :: 6;  // NOTE: this pattern requires an even number of platforms to work out because of how the fireballs cycle
-        marker->platform_wiggle_distance :: 1.0;
+        marker->platform_width              :: 1.5;
+        marker->platform_count              :: 6;  // NOTE: this pattern requires an even number of platforms to work out because of how the fireballs cycle
+        marker->platform_wiggle_distance    :: 1.0;
         
-        marker->platform_cycle_time_min :: 8.0;
-        marker->platform_cycle_time_max :: 10.0;
+        marker->platform_cycle_time_min     :: 8.0;
+        marker->platform_cycle_time_max     :: 10.0;
         
         platform_y := marker.position.y;
         platform_count := marker->platform_count.(int);
@@ -112,14 +118,14 @@ update: {
         }
         
         // this is added on top of the wave we inherit from the platform stream
-        marker->fireball_wave_height     :: random_float(0.5, 2);
-        marker->fireball_wave_frequency  :: random_int(3, 4).(float);
+        marker->fireball_wave_height        :: random_float(0.5, 2);
+        marker->fireball_wave_frequency     :: random_int(3, 4).(float);
         
-        marker->fireball_count           :: random_int(4, 7);
-        marker->fireball_wiggle_distance :: 1.0;
+        marker->fireball_count              :: random_int(4, 7);
+        marker->fireball_wiggle_distance    :: 1.0;
         
-        marker->fireball_cycle_time_min  :: 4.0;
-        marker->fireball_cycle_time_max  :: 7.0;
+        marker->fireball_cycle_time_min     :: 4.0;
+        marker->fireball_cycle_time_max     :: 7.0;
         
         fireball_y     := marker.position.y;
         fireball_count := marker->fireball_count.(int);

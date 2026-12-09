@@ -8,7 +8,7 @@ init: {
 }
 
 update: {
-    platform_range :: Vector2.{ 0, 0.5 }?;
+    platform_range :: Vector2.{ 0, 0.5 };
     
     for moving_1, moving_2 {
         cycle_lerp := cycle_over_random(time, 5, 8, true, true);
@@ -33,4 +33,8 @@ update: {
         
         // set_next_offset(it, .{0,0});
     }
+    
+    
+    materials.checkerboard.parameters.time = sin(time);
+    materials.diagonal_stripes.parameters.time = cos(time) * 3;
 }

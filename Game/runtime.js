@@ -731,275 +731,6 @@ const write_to_console_log = (str, to_standard_error) => {
 
     
 /*
-    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Browser/WebGL.jai:2187,1
-*/
-    
-// Ok so firefox is a piece of shit and takes 40ms to do a simple texture copy. This has been a known issue
-// for 10 YEARS. And entire decade! Here look https://bugzilla.mozilla.org/show_bug.cgi?id=1163426 I am not crazy.
-// I have tried many different things to work around this, but none of them helped. For now we are just going to alert the
-// user about this bug and hope it gets fixed this century. The problem stems from the fact that we want to emulate multiple
-// windows using multiple canvases, but WebGL (unlike the GL your OS uses) creates a seperate context for each canvas.
-// This means that if you create a shader or a buffer with one context it would not be valid to use with another one. To
-// get around this we have a single global GL context and each canvas only has a "2d" context that we blit to when we call
-// swap_buffers. That blit happens instantly on most browser (as it should), but takes forever on firefox. The only way to
-// fix this performance problem is to remove multiple window emulation, but I refuse to do that! Firefox should do better!
-// -nzizic, 31 October 2025
-
-if (navigator.userAgent.includes('Firefox')) alert(
-"You are using the Firefox web browser. "+
-"Performance is likely to be bad due to a decade old bug in WebGL on that browser. "+
-"Switch to a Chrome based one for a much better experience!"
-);
-
-let front_canvas = undefined;
-const back_canvas = new OffscreenCanvas(0, 0);
-const gl = back_canvas.getContext("webgl2", {
-    preserveDrawingBuffer: true,
-    willReadFrequently: true
-});
-if (!gl || !gl.getExtension("EXT_texture_filter_anisotropic")) throw new Error("Browser does not support WebGL!");
-
-jai_imports.js_gl_set_render_target = (window_id) => {
-    front_canvas = get_object_from_handle(window_id);
-    back_canvas.width  = front_canvas.width;
-    back_canvas.height = front_canvas.height;
-};
-
-const webgl_swap_buffers = (window) => {
-    jai_imports.js_gl_set_render_target(window);
-    
-    // we only use this for blitting, so disable blending options for better performance,
-    // this is the part firefox chokes on!
-    const ctx = front_canvas.getContext("2d");
-    ctx.imageSmoothingEnabled    = false;
-    ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(back_canvas, 0, 0, front_canvas.width, front_canvas.height);
-};
-
-jai_imports.js_webgl_swap_buffers = (window, vsync) => {
-    if (wasm_pause() === 0) {
-        if (vsync) {
-            requestAnimationFrame(() => {
-                webgl_swap_buffers(window);
-                wasm_resume(1);
-            });
-        } else {
-            webgl_swap_buffers(window);
-            // we can't just call wasm_resume here, because the stack doesn't unwind until after js_webgl_swap_buffers returns for
-            // the first time. We define a yield_resume_channel in Runtime_Support.js that can be used in situations like this.
-            // This schedules the resume operation to happen as soon as possible. If we just called webgl_swap_buffers without
-            // any async stuff the browser would hang and we would not be able to render anything.
-            yield_resume_channel.port2.postMessage(1)
-        }
-    }
-};
-
-jai_imports.glReadBuffer = (src) => { gl.readBuffer(src); };
-jai_imports.glViewport = (x, y, width, height) => { gl.viewport(x, y, width, height); };
-jai_imports.glScissor = (x, y, width, height) => { gl.scissor(x, y, width, height); };
-jai_imports.glCreateProgram = () => { return reserve_object_handle(gl.createProgram()); };
-jai_imports.glCreateShader = (typ) => { return reserve_object_handle(gl.createShader(typ)); };
-jai_imports.glAttachShader = (program, shader) => { gl.attachShader(get_object_from_handle(program), get_object_from_handle(shader)); };
-jai_imports.glLinkProgram = (program) => { gl.linkProgram(get_object_from_handle(program)); };
-jai_imports.glDeleteShader = (shader) => { gl.deleteShader(get_object_from_handle(shader)); };
-jai_imports.glBindTexture = (target, texture) => { gl.bindTexture(target, get_object_from_handle(texture)); };
-jai_imports.glClearColor = (r, g, b, a) => { gl.clearColor(r, g, b, a); };
-jai_imports.glClear = (mask) => { gl.clear(mask); };
-jai_imports.glDepthMask = (flag) => { gl.depthMask(flag); };
-jai_imports.glEnable = (cap) => { gl.enable(cap); };
-jai_imports.glDisable = (cap) => { gl.disable(cap); };
-jai_imports.glUseProgram = (program) => { gl.useProgram(get_object_from_handle(program)); };
-jai_imports.glUniformBlockBinding = (program, index, binding) => { gl.uniformBlockBinding(get_object_from_handle(program), index, binding); };
-jai_imports.glUniform1i = (loc, v) => { gl.uniform1i(get_object_from_handle(loc), v); };
-jai_imports.glUniform1f = (loc, v) => { gl.uniform1f(get_object_from_handle(loc), v); };
-jai_imports.glEnableVertexAttribArray = (index) => { gl.enableVertexAttribArray(index); };
-jai_imports.glVertexAttribPointer = (index, size, typ, norm, stride, p) => { gl.vertexAttribPointer(index, size, typ, norm, stride, Number(p)); };
-jai_imports.glVertexAttribIPointer = (index, size, typ, stride, offset) => { gl.vertexAttribIPointer(index, size, typ, stride, Number(offset)); };
-jai_imports.glDrawArrays = (mode, first, count) => { gl.drawArrays(mode, first, count); };
-jai_imports.glDrawElements = (mode, count, typ, offset) => { gl.drawElementsInstanced(mode, count, typ, Number(offset), 1); };
-jai_imports.glTexParameteri = (target, pname, param) => { gl.texParameteri(target, pname, param); };
-jai_imports.glTexParameterf = (target, pname, param) => { gl.texParameterf(target, pname, param); };
-jai_imports.glPixelStorei = (pname, param) => { gl.pixelStorei(pname, param); };
-jai_imports.glActiveTexture = (texture) => { gl.activeTexture(texture); };
-jai_imports.glBlendFunc = (s,d) => { gl.blendFunc(s, d); };
-jai_imports.glFlush = () => { gl.flush(); };
-jai_imports.glCompileShader = (shader) => { gl.compileShader(get_object_from_handle(shader)); };
-jai_imports.glGetIntegerv   = (pname, data) => { new DataView(jai_exports.memory.buffer).setInt32(Number(data), gl.getParameter(pname), true); };
-jai_imports.glGetShaderiv   = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getShaderParameter(get_object_from_handle(shader), pname), true); };
-jai_imports.glGetProgramiv  = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getProgramParameter(get_object_from_handle(shader), pname), true); };
-jai_imports.glFramebufferTexture2D = (target, attachment, textarget, handle, level) => { gl.framebufferTexture2D(target, attachment, textarget, get_object_from_handle(handle), level); };
-jai_imports.glGetActiveUniform = (program, index, name_buffer_count, out_name_length, out_size, out_type, name_buffer_data) => { 
-    const prog = get_object_from_handle(program);
-    const result = gl.getActiveUniform(prog, index);
-    
-    const data_view = new DataView(jai_exports.memory.buffer);
-    data_view.setInt32(Number(out_size), result.size, true);
-    data_view.setUint32(Number(out_type), result.type, true);
-    
-    // set name_length and name_buffer_data
-    {
-        const source = text_encoder.encode(result.name);
-        data_view.setUint32(Number(out_name_length), source.length, true);
-        
-        const destination = new Uint8Array(jai_exports.memory.buffer, Number(name_buffer_data), Number(source.length));
-        destination.set(source);
-    }
-};
-
-jai_imports.glGetAttribLocation = (program, name_count, name_data, name_is_constant) => {
-    const prog = get_object_from_handle(program);
-    const name = copy_string_to_js(name_count, name_data, name_is_constant);
-    const result = gl.getAttribLocation(prog, name);
-    return result;
-};
-
-// Uniform locations are not handles in normal GL, but an actual index. WebGL is special in that it makes the location a proper object, so we have to do this sillyness
-// in order to not leak handles. The worst part is that the vertex attributes above are just indices, meaning the uniforms could be the same if they wanted. Epic fail!
-jai_imports.glGetUniformLocation = (program, name_count, name_data, name_is_constant) => {
-    const prog = get_object_from_handle(program);
-    const name = copy_string_to_js(name_count, name_data, name_is_constant);
-    for (let i = 0; i < jai_handle_to_js_object.length; i++) {
-        const obj = jai_handle_to_js_object[i];
-        if (typeof(obj) === "object" && obj.webgl_uniform_prog === prog && obj.webgl_uniform_name === name) {
-            return i+1;
-        }
-    }
-    const loc = gl.getUniformLocation(prog, name);
-    loc.webgl_uniform_name = name;
-    loc.webgl_uniform_prog = prog;
-    return reserve_object_handle(loc);
-};
-
-jai_imports.glBindFramebuffer = (target, buffer) => { gl.bindFramebuffer(target, get_object_from_handle(buffer)); };
-jai_imports.glBindVertexArray = (array) => { gl.bindVertexArray(get_object_from_handle(array)); };
-jai_imports.glBindBuffer = (target, buffer) => { gl.bindBuffer(target, get_object_from_handle(buffer)); };
-jai_imports.glBindBufferBase = (target, index, buffer) => { gl.bindBufferBase(target, index, get_object_from_handle(buffer)); };
-jai_imports.glBufferData = (target, size, data, usage) => { gl.bufferData(target, (data === 0n) ? Number(size) : new DataView(jai_exports.memory.buffer, Number(data), Number(size)), usage); };
-jai_imports.glBufferSubData = (target, offset, size, _data) => { gl.bufferSubData(target, Number(offset), new DataView(jai_exports.memory.buffer, Number(_data), Number(size))); };
-jai_imports.glGetBufferSubData = (target, offset, size, data) => {
-    const memory = new Uint8Array(jai_exports.memory.buffer, Number(data), Number(size));
-    gl.getBufferSubData(target, Number(offset), memory);
-};
-
-jai_imports.glGenVertexArrays = (n, arrays) => {
-    const view = new DataView(jai_exports.memory.buffer);
-    for (let i = 0; i < n; i++) {
-        const handle = reserve_object_handle(gl.createVertexArray());
-        view.setUint32(Number(arrays) + i * 4, handle, true);
-    }
-};
-
-jai_imports.glGenFramebuffers = (n, buffers) => {
-    const view = new DataView(jai_exports.memory.buffer);
-    for (let i = 0; i < n; i++) {
-        const handle = reserve_object_handle(gl.createFramebuffer());
-        view.setUint32(Number(buffers) + i * 4, handle, true);
-    }
-};
-
-jai_imports.glGenBuffers = (n, buffers) => {
-    const view = new DataView(jai_exports.memory.buffer);
-    for (let i = 0; i < n; i++) {
-        const handle = reserve_object_handle(gl.createBuffer());
-        view.setUint32(Number(buffers) + i * 4, handle, true);
-    }
-};
-
-jai_imports.glDeleteBuffers = (n, buffers) => {
-    const view = new DataView(jai_exports.memory.buffer); // TODO: all of these could just create a Uint32Array instead of doing this....
-    for (let i = 0; i < n; i++) {
-        const handle = view.getUint32(Number(buffers) + i * 4, true);
-        const buffer = get_object_from_handle(handle);
-        gl.deleteBuffer(buffer);
-        release_object_handle(handle);
-    }
-};
-
-jai_imports.glGenTextures = (n, buffers) => {
-    const view = new DataView(jai_exports.memory.buffer);
-    for (let i = 0; i < n; i++) {
-        const handle = reserve_object_handle(gl.createTexture());
-        view.setUint32(Number(buffers) + i * 4, handle, true);
-    }
-};
-
-jai_imports.glShaderSource = (_shader, count, strings_data, lengths_data) => {
-    const shader = get_object_from_handle(_shader);
-    const view = new DataView(jai_exports.memory.buffer);
-    
-    let source = "";
-    for (let i = 0; i < count; i++) {
-        const count  = view.getInt32(Number(lengths_data) + i * 4, true);
-        const data   = view.getBigInt64(Number(strings_data) + i * 8, true);
-        
-        // Technically it is very likely that this string is actually constant, but in order to 
-        // know that for sure we would have to pass an array of is_constants (which we still could
-        // at some point). We do not do this right now because we would only load constant shaders
-        // once in a real program. Right?
-        source += copy_string_to_js(count, data, false) + "\n";
-    }
-    gl.shaderSource(shader, source);
-};
-
-
-jai_imports.glGetShaderInfoLog = (_shader, length_ptr, data_ptr) => {
-    const shader = get_object_from_handle(_shader);
-    const info = gl.getShaderInfoLog(shader);
-    throw `TODO: copy string and print \n\n${info}`;
-};
-
-
-
-jai_imports.glGetUniformBlockIndex = (program, name_count, name_data, name_is_constant) => {
-    return gl.getUniformBlockIndex(get_object_from_handle(program), copy_string_to_js(name_count, name_data, name_is_constant));
-};
-
-jai_imports.glUniformMatrix4fv = (_location, count, transpose, value_ptr) => {
-    if (count !== 1) throw "@Incomplete handle packed array of matrices";
-    gl.uniformMatrix4fv(get_object_from_handle(_location), transpose, new Float32Array(jai_exports.memory.buffer, Number(value_ptr), 16));
-};
-
-jai_imports.glTexImage2D = (target, level, internal_format, width, height, border, format, typ, pixels) => {
-    const components   = gl_get_components_from_format(internal_format);
-    const element_size = gl_get_size_from_type(typ);
-    const data = new Uint8Array(jai_exports.memory.buffer, Number(pixels), width*height*components*element_size);
-    gl.texImage2D(target, level, internal_format, width, height, border, format, typ, data);
-};
-
-jai_imports.glReadPixels = (x, y, width, height, format, type, offset) => {
-    if (offset !== 0n) throw "@Incomplete we can currently only read from the base of the pixel pack buffer sorry!";
-    gl.readPixels(x, y, width, height, format, type, Number(offset));
-}
-
-// switch 
-// case gl.ALPHA: throw "unhandled type ALPHA"
-// case gl.RGB: throw "unhandled type RGB"
-// case gl.RGBA: throw "unhandled type RGBA"
-// case gl.RED: throw "unhandled type RED"
-// case gl.RG: throw "unhandled type RG"
-// case gl.RED_INTEGER: throw "unhandled type RED_INTEGER"
-// case gl.RG_INTEGER: throw "unhandled type RG_INTEGER"
-// case gl.RGB_INTEGER: throw "unhandled type RGB_INTEGER"
-// case gl.RGBA_INTEGER: throw "unhandled type RGBA_INTEGER"
-
-const gl_get_components_from_format = (format) => {
-    switch (format) {
-    case gl.RGB8:  return 3;
-    case gl.RGBA8: return 4;
-    default: throw `@Incomplete Unsupported texture glformat ${format}`
-    }
-};
-
-const gl_get_size_from_type = (type) => {
-    switch (type) {
-    case gl.UNSIGNED_BYTE: return 1;
-    default: throw `@Incomplete Unsupported gl element type ${type}`;
-    }
-};
-    
-
-    
-/*
     Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Input/wasm.jai:196,1
 */
     
@@ -1335,6 +1066,177 @@ jai_imports.js_update_window_events = () => {
 
     
 /*
+    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Window_Creation/wasm.jai:33,1
+*/
+    
+jai_imports.js_create_window = (width, height, name_count, name_data, name_is_constant, window_x, window_y, parent, bg_color_ptr, wanted_msaa) => {
+    const name = copy_string_to_js(name_count, name_data, name_is_constant);
+    const view = new DataView(jai_exports.memory.buffer);
+    
+    const offset  = Number(bg_color_ptr);
+    const color_r = view.getFloat32(offset + 0, true);
+    const color_g = view.getFloat32(offset + 4, true);
+    const color_b = view.getFloat32(offset + 8, true);
+    
+    
+    const canvas  = document.createElement("canvas");
+    canvas.id     = name;
+    canvas.width  = Math.floor(0.5 + Number(width));
+    canvas.height = Math.floor(0.5 + Number(height));
+    canvas.style.backgroundColor = `rgba(${color_r * 255}, ${color_g * 255}, ${color_b * 255}, 1)`;
+    canvas.style.position = "absolute";
+    canvas.style.margin   = "0";
+    canvas.style.left     = `${(window_x === -1n) ? 0 : window_x}px`;
+    canvas.style.top      = `${(window_y === -1n) ? 0 : window_y}px`;
+    
+    if (parent !== 0) throw new Error("TODO: What does that even mean in this context?");
+    
+    document.body.appendChild(canvas);
+    const window_id = reserve_object_handle(canvas);
+    
+    // This might be too much voodoo, or maybe just a good idea:
+    
+    // A lot of the example programs hard code the resolution to be bigger than your typical browser window can display at once.
+    // This should be allowed since it is the equivalent of creating a window that is larger than your screen resolution, which is 
+    // a valid thing to do in every operating system (why someone would do this is another question entirely...).
+    // At the same time, there is a convention in the Window_Creation API that -1 for window position means to place it wherever.
+    
+    // We will extend that concept to mean that if you do not specify an initial window position, the created canvas will be mapped
+    // to the entire browser window and we will forward window resizes to the Input module.
+    
+    // This is the best compromise I could think of that makes most programs behave how you would expect, with the one caveat
+    // that you MUST explicitly position every window if your application has multiple windows.
+    
+    // An alterantive solution would be to implement a proper window manager in HTML/CSS/JS so that the user can resize the canvas like
+    // they can in other OSes, which would be pretty cool thing to try and implement
+    
+    // The one edge case I can think of here is a situation where you are using Simp but not Input, and in that case you can call
+    // Simp.get_render_dimensions explicitly anyway
+    
+    // -nzizic, 2 May 2025
+    
+    if (window_x === -1n && window_y === -1n) {
+        canvas.style.width  = "100%";
+        canvas.style.height = "100%";
+        if (fullscreen_canvas_resize_listener !== undefined) {
+            const listen = fullscreen_canvas_resize_listener(window_id);
+            addEventListener("resize", listen);
+            listen();
+        } else {
+            const scale   = Math.ceil(devicePixelRatio);
+            canvas.width  = innerWidth  * scale;
+            canvas.height = innerHeight * scale;
+            // canvas.style.width  = `${innerWidth}px`;
+            // canvas.style.height = `${innerHeight}px`;
+        }
+    }
+    
+    return window_id;
+};
+
+jai_imports.js_get_mouse_pointer_position = (window_id, right_handed, out_x, out_y) => {
+    let pos_x;
+    let pos_y;
+    if (matchMedia("(pointer: fine)").matches) {
+        // This checks if we actually have a mouse plugged in
+        pos_x = mouse_position_x;
+        pos_y = mouse_position_y;
+    } else if (jai_imports.js_device_supports_touch_input()) { // the jai code imports Input so we can use this with no issue
+        // if you have no mouse we will treat the primary touch as the pointer if there is one
+        if ((primary_touch_x == undefined) || (primary_touch_y == undefined)) {
+            // TODO: this isn't really an error, there just isn't a pointer anywhere
+            return false;
+        }
+        pos_x = primary_touch_x;
+        pos_y = primary_touch_y;
+    } else {
+        // jai_log_error("Tried to get_mouse_pointer_position on a device that has no mouse and no touch input. What are you doing?");
+        return false;
+    }
+    
+    const canvas = get_object_from_handle(window_id);
+    if (canvas === null) {
+        jai_log_error("get_mouse_pointer_position got an INVALID_WINDOW.");
+        return false;
+    }
+    if (!(canvas instanceof HTMLCanvasElement)) {
+        jai_log_error(`get_mouse_pointer_position got handle ${window_id} which does not map to a canvas element.`);
+        return false;
+    }
+    
+    const rect = canvas.getBoundingClientRect();
+    
+    const scale = Math.ceil(devicePixelRatio);
+    const x = BigInt(Math.floor(scale * (0.5 + pos_x - rect.left)));
+    const y = (right_handed !== 0)
+        ? BigInt(Math.floor(scale * (0.5 + rect.bottom - (innerHeight * (pos_y / innerHeight)))))
+        : BigInt(Math.floor(scale * (0.5 + pos_y - rect.top)));
+    
+    const view  = new DataView(jai_exports.memory.buffer);
+    view.setBigInt64(Number(out_x), x, true);
+    view.setBigInt64(Number(out_y), y, true);
+    
+    return true;
+};
+
+jai_imports.js_get_window_dimensions = (window, right_handed, x_ptr, y_ptr, width_ptr, height_ptr) => {
+    // if (right_handed !== 0) throw "TODO wasm_get_dimensions right_handed";
+    const canvas = get_object_from_handle(window);
+    if (canvas === null) {
+        jai_log_error("get_window_dimensions got an INVALID_WINDOW.");
+        return false;
+    }
+    if (!(canvas instanceof HTMLCanvasElement)) {
+        jai_log_error(`get_window_dimensions got handle ${window} which does not map to a canvas element.`);
+        return false;
+    }
+    
+    // TODO: css absolute position stuff??
+    const view = new DataView(jai_exports.memory.buffer);
+    view.setInt32(Number(x_ptr), 0, true);
+    view.setInt32(Number(y_ptr), 0, true);
+    view.setInt32(Number(width_ptr),  canvas.width, true); // Write width
+    view.setInt32(Number(height_ptr), canvas.height, true); // Write height
+    return true;
+};
+
+// js_toggle_fullscreen :: (window: Window_Type, desire_fullscreen: bool, width: *s32, height: *s32) -> bool #foreign;
+jai_imports.js_toggle_fullscreen = (window, desire_fullscreen, out_width, out_height) => {
+    const canvas = get_object_from_handle(window);
+    if (canvas === null) {
+        jai_log_error("toggle_fullscreen got an INVALID_WINDOW.");
+        return false;
+    }
+    if (!(canvas instanceof HTMLCanvasElement)) {
+        jai_log_error(`toggle_fullscreen got handle ${window} which does not map to a canvas element.`);
+        return false;
+    }
+    
+    switch (wasm_pause()) {
+    case 0: (async () => {
+        try {
+            if (desire_fullscreen) {
+                await canvas.requestFullscreen();
+            } else {
+                await document.exitFullscreen();
+            }
+            const view = new DataView(jai_exports.memory.buffer);
+            view.setInt32(Number(out_width), canvas.width, true);
+            view.setInt32(Number(out_height), canvas.height, true);
+            wasm_resume(+1);
+        } catch (e) {
+            set_resume_error(`Could not toggle fullscreen (${e.name}) ${e.message}`);
+            wasm_resume(-1);
+        }
+    })(); return;
+    case +1: return true;
+    case -1: log_resume_error(); return false;
+    }
+};
+    
+
+    
+/*
     Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/File/wasm.jai:80,1
 */
     
@@ -1618,177 +1520,6 @@ jai_imports.js_get_absolute_path = (path_count, path_data, path_is_constant, out
 
     
 /*
-    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Window_Creation/wasm.jai:33,1
-*/
-    
-jai_imports.js_create_window = (width, height, name_count, name_data, name_is_constant, window_x, window_y, parent, bg_color_ptr, wanted_msaa) => {
-    const name = copy_string_to_js(name_count, name_data, name_is_constant);
-    const view = new DataView(jai_exports.memory.buffer);
-    
-    const offset  = Number(bg_color_ptr);
-    const color_r = view.getFloat32(offset + 0, true);
-    const color_g = view.getFloat32(offset + 4, true);
-    const color_b = view.getFloat32(offset + 8, true);
-    
-    
-    const canvas  = document.createElement("canvas");
-    canvas.id     = name;
-    canvas.width  = Math.floor(0.5 + Number(width));
-    canvas.height = Math.floor(0.5 + Number(height));
-    canvas.style.backgroundColor = `rgba(${color_r * 255}, ${color_g * 255}, ${color_b * 255}, 1)`;
-    canvas.style.position = "absolute";
-    canvas.style.margin   = "0";
-    canvas.style.left     = `${(window_x === -1n) ? 0 : window_x}px`;
-    canvas.style.top      = `${(window_y === -1n) ? 0 : window_y}px`;
-    
-    if (parent !== 0) throw new Error("TODO: What does that even mean in this context?");
-    
-    document.body.appendChild(canvas);
-    const window_id = reserve_object_handle(canvas);
-    
-    // This might be too much voodoo, or maybe just a good idea:
-    
-    // A lot of the example programs hard code the resolution to be bigger than your typical browser window can display at once.
-    // This should be allowed since it is the equivalent of creating a window that is larger than your screen resolution, which is 
-    // a valid thing to do in every operating system (why someone would do this is another question entirely...).
-    // At the same time, there is a convention in the Window_Creation API that -1 for window position means to place it wherever.
-    
-    // We will extend that concept to mean that if you do not specify an initial window position, the created canvas will be mapped
-    // to the entire browser window and we will forward window resizes to the Input module.
-    
-    // This is the best compromise I could think of that makes most programs behave how you would expect, with the one caveat
-    // that you MUST explicitly position every window if your application has multiple windows.
-    
-    // An alterantive solution would be to implement a proper window manager in HTML/CSS/JS so that the user can resize the canvas like
-    // they can in other OSes, which would be pretty cool thing to try and implement
-    
-    // The one edge case I can think of here is a situation where you are using Simp but not Input, and in that case you can call
-    // Simp.get_render_dimensions explicitly anyway
-    
-    // -nzizic, 2 May 2025
-    
-    if (window_x === -1n && window_y === -1n) {
-        canvas.style.width  = "100%";
-        canvas.style.height = "100%";
-        if (fullscreen_canvas_resize_listener !== undefined) {
-            const listen = fullscreen_canvas_resize_listener(window_id);
-            addEventListener("resize", listen);
-            listen();
-        } else {
-            const scale   = Math.ceil(devicePixelRatio);
-            canvas.width  = innerWidth  * scale;
-            canvas.height = innerHeight * scale;
-            // canvas.style.width  = `${innerWidth}px`;
-            // canvas.style.height = `${innerHeight}px`;
-        }
-    }
-    
-    return window_id;
-};
-
-jai_imports.js_get_mouse_pointer_position = (window_id, right_handed, out_x, out_y) => {
-    let pos_x;
-    let pos_y;
-    if (matchMedia("(pointer: fine)").matches) {
-        // This checks if we actually have a mouse plugged in
-        pos_x = mouse_position_x;
-        pos_y = mouse_position_y;
-    } else if (jai_imports.js_device_supports_touch_input()) { // the jai code imports Input so we can use this with no issue
-        // if you have no mouse we will treat the primary touch as the pointer if there is one
-        if ((primary_touch_x == undefined) || (primary_touch_y == undefined)) {
-            // TODO: this isn't really an error, there just isn't a pointer anywhere
-            return false;
-        }
-        pos_x = primary_touch_x;
-        pos_y = primary_touch_y;
-    } else {
-        // jai_log_error("Tried to get_mouse_pointer_position on a device that has no mouse and no touch input. What are you doing?");
-        return false;
-    }
-    
-    const canvas = get_object_from_handle(window_id);
-    if (canvas === null) {
-        jai_log_error("get_mouse_pointer_position got an INVALID_WINDOW.");
-        return false;
-    }
-    if (!(canvas instanceof HTMLCanvasElement)) {
-        jai_log_error(`get_mouse_pointer_position got handle ${window_id} which does not map to a canvas element.`);
-        return false;
-    }
-    
-    const rect = canvas.getBoundingClientRect();
-    
-    const scale = Math.ceil(devicePixelRatio);
-    const x = BigInt(Math.floor(scale * (0.5 + pos_x - rect.left)));
-    const y = (right_handed !== 0)
-        ? BigInt(Math.floor(scale * (0.5 + rect.bottom - (innerHeight * (pos_y / innerHeight)))))
-        : BigInt(Math.floor(scale * (0.5 + pos_y - rect.top)));
-    
-    const view  = new DataView(jai_exports.memory.buffer);
-    view.setBigInt64(Number(out_x), x, true);
-    view.setBigInt64(Number(out_y), y, true);
-    
-    return true;
-};
-
-jai_imports.js_get_window_dimensions = (window, right_handed, x_ptr, y_ptr, width_ptr, height_ptr) => {
-    // if (right_handed !== 0) throw "TODO wasm_get_dimensions right_handed";
-    const canvas = get_object_from_handle(window);
-    if (canvas === null) {
-        jai_log_error("get_window_dimensions got an INVALID_WINDOW.");
-        return false;
-    }
-    if (!(canvas instanceof HTMLCanvasElement)) {
-        jai_log_error(`get_window_dimensions got handle ${window} which does not map to a canvas element.`);
-        return false;
-    }
-    
-    // TODO: css absolute position stuff??
-    const view = new DataView(jai_exports.memory.buffer);
-    view.setInt32(Number(x_ptr), 0, true);
-    view.setInt32(Number(y_ptr), 0, true);
-    view.setInt32(Number(width_ptr),  canvas.width, true); // Write width
-    view.setInt32(Number(height_ptr), canvas.height, true); // Write height
-    return true;
-};
-
-// js_toggle_fullscreen :: (window: Window_Type, desire_fullscreen: bool, width: *s32, height: *s32) -> bool #foreign;
-jai_imports.js_toggle_fullscreen = (window, desire_fullscreen, out_width, out_height) => {
-    const canvas = get_object_from_handle(window);
-    if (canvas === null) {
-        jai_log_error("toggle_fullscreen got an INVALID_WINDOW.");
-        return false;
-    }
-    if (!(canvas instanceof HTMLCanvasElement)) {
-        jai_log_error(`toggle_fullscreen got handle ${window} which does not map to a canvas element.`);
-        return false;
-    }
-    
-    switch (wasm_pause()) {
-    case 0: (async () => {
-        try {
-            if (desire_fullscreen) {
-                await canvas.requestFullscreen();
-            } else {
-                await document.exitFullscreen();
-            }
-            const view = new DataView(jai_exports.memory.buffer);
-            view.setInt32(Number(out_width), canvas.width, true);
-            view.setInt32(Number(out_height), canvas.height, true);
-            wasm_resume(+1);
-        } catch (e) {
-            set_resume_error(`Could not toggle fullscreen (${e.name}) ${e.message}`);
-            wasm_resume(-1);
-        }
-    })(); return;
-    case +1: return true;
-    case -1: log_resume_error(); return false;
-    }
-};
-    
-
-    
-/*
     Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Sound_Player/os/wasm.jai:142,1
 */
     
@@ -1961,120 +1692,6 @@ jai_imports.js_buffer_bytes = (byte_count, buffer_ptr) => {
 
     
 /*
-    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Clipboard/Clipboard.jai:367,5
-*/
-    
-// based on contribution from hidjy
-
-jai_imports.js_clipboard_set_text = (text_count, text_data, text_is_constant) => {
-    switch (wasm_pause()) {
-    case 0: (async () => {
-        try {
-            const text = copy_string_to_js(text_count, text_data, text_is_constant); // maybe passing is_constant here is dumb?
-            await navigator.clipboard.writeText(text);
-            wasm_resume(+1);
-        } catch (e) {
-            set_resume_error(`Could not set clipboard text (${e.name}) ${e.message}`);
-            wasm_resume(-1);
-        }
-    })(); return;
-    case -1: log_resume_error();
-    case +1: return;
-    }
-};
-
-jai_imports.js_clipboard_empty = () => {
-    switch (wasm_pause()) {
-    case 0: (async () => {
-        try {
-            await navigator.clipboard.writeText("");
-            wasm_resume(+1);
-        } catch (e) {
-            set_resume_error(`Could not empty clipboard text (${e.name}) ${e.message}`);
-            wasm_resume(-1);
-        }
-    })(); return;
-    case -1: log_resume_error();
-    case +1: return;
-    }
-};
-
-let clipboard_read_text = ""; // since we cannot call alloc while paused we need to keep it in a global until we resume....
-jai_imports.js_clipboard_get_text = (contents) => {
-    switch (wasm_pause()) {
-    case 0: (async () => {
-        try {
-            clipboard_read_text = await navigator.clipboard.readText();
-            wasm_resume(+1);
-        } catch (e) {
-            set_resume_error(`Could not get clipboard text (${e.name}) ${e.message}`);
-            wasm_resume(-1);
-        }
-    })(); return;
-    case +1: {
-        copy_string_from_js(contents, clipboard_read_text);
-        clipboard_read_text = "";
-        return;
-    }
-    case -1: {
-        log_resume_error();
-        return;
-    }
-    }
-};
-
-jai_imports.js_clipboard_set_bitmap = (width, height, pixels, channels, flip) => {
-    if (channels !== 4) throw new Error("TODO: js_clipboard_set_bitmap non RGBA8 images");
-    
-    switch (wasm_pause()) {
-    case 0: (async () => {
-        const canvas  = new OffscreenCanvas(width, height);
-        const context = canvas.getContext("2d");
-        
-        if (flip) {
-            context.translate(0, height);
-            context.scale(1, -1);
-        }
-        
-        
-        const count  = width * height * channels;
-        const source = new Uint8ClampedArray(jai_exports.memory.buffer, Number(pixels), count);
-        const image  = new ImageData(source, width, height);
-        context.putImageData(image, 0, 0);
-        
-        try {
-            const blob = await canvas.convertToBlob();
-            await navigator.clipboard.write([ new ClipboardItem({ [blob.type]: blob }) ])
-            wasm_resume(+1);
-        } catch (e) {
-            set_resume_error(`Could not set clipboard bitmap (${e.name}) ${e.message}`);
-            wasm_resume(-1);
-        }
-    })(); return;
-    case -1: log_resume_error();
-    case +1: return
-    }
-};
-    
-
-    
-/*
-    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/System.jai:558,1
-*/
-    
-jai_imports.js_get_path_of_running_executable = (out_pointer) => {
-    // the wasm binary name is hard coded by the toolchain
-    // since the "executable name" is set in manifest.json
-    const path = document.location.pathname + "main.wasm";
-    copy_string_from_js(out_pointer, path);
-};
-
-// Poor-man’s replacements for rdtsc.
-jai_imports.js_read_cpu_counter = () => { return BigInt(Math.round(performance.now() * 1_000_000)); };
-    
-
-    
-/*
     Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Basic/wasm.jai:9,1
 */
     
@@ -2108,6 +1725,22 @@ jai_imports.js_set_working_directory = (path_count, path_data, path_is_constant)
     case +1: return true;
     }
 };
+    
+
+    
+/*
+    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/System.jai:558,1
+*/
+    
+jai_imports.js_get_path_of_running_executable = (out_pointer) => {
+    // the wasm binary name is hard coded by the toolchain
+    // since the "executable name" is set in manifest.json
+    const path = document.location.pathname + "main.wasm";
+    copy_string_from_js(out_pointer, path);
+};
+
+// Poor-man’s replacements for rdtsc.
+jai_imports.js_read_cpu_counter = () => { return BigInt(Math.round(performance.now() * 1_000_000)); };
     
 
     
@@ -2273,6 +1906,257 @@ jai_imports.js_visit_files_descend = () => {
     if (visit_files_iterator.entry === undefined)        throw new Error("unreachable");
     if (visit_files_iterator.entry.kind !== "directory") throw new Error("unreachable");
     visit_files_iterator.directories.push(visit_files_iterator.entry);
+};
+    
+
+    
+/*
+    Code added via collect_js_code() from C:/Users/Noah/source/repos/jai-wasm-toolchain/modules/Browser/WebGL.jai:2187,1
+*/
+    
+// Ok so firefox is a piece of shit and takes 40ms to do a simple texture copy. This has been a known issue
+// for 10 YEARS. And entire decade! Here look https://bugzilla.mozilla.org/show_bug.cgi?id=1163426 I am not crazy.
+// I have tried many different things to work around this, but none of them helped. For now we are just going to alert the
+// user about this bug and hope it gets fixed this century. The problem stems from the fact that we want to emulate multiple
+// windows using multiple canvases, but WebGL (unlike the GL your OS uses) creates a seperate context for each canvas.
+// This means that if you create a shader or a buffer with one context it would not be valid to use with another one. To
+// get around this we have a single global GL context and each canvas only has a "2d" context that we blit to when we call
+// swap_buffers. That blit happens instantly on most browser (as it should), but takes forever on firefox. The only way to
+// fix this performance problem is to remove multiple window emulation, but I refuse to do that! Firefox should do better!
+// -nzizic, 31 October 2025
+
+if (navigator.userAgent.includes('Firefox')) alert(
+"You are using the Firefox web browser. "+
+"Performance is likely to be bad due to a decade old bug in WebGL on that browser. "+
+"Switch to a Chrome based one for a much better experience!"
+);
+
+let front_canvas = undefined;
+const back_canvas = new OffscreenCanvas(0, 0);
+const gl = back_canvas.getContext("webgl2", {
+    preserveDrawingBuffer: true,
+    willReadFrequently: true
+});
+if (!gl || !gl.getExtension("EXT_texture_filter_anisotropic")) throw new Error("Browser does not support WebGL!");
+
+jai_imports.js_gl_set_render_target = (window_id) => {
+    front_canvas = get_object_from_handle(window_id);
+    back_canvas.width  = front_canvas.width;
+    back_canvas.height = front_canvas.height;
+};
+
+const webgl_swap_buffers = (window) => {
+    jai_imports.js_gl_set_render_target(window);
+    
+    // we only use this for blitting, so disable blending options for better performance,
+    // this is the part firefox chokes on!
+    const ctx = front_canvas.getContext("2d");
+    ctx.imageSmoothingEnabled    = false;
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(back_canvas, 0, 0, front_canvas.width, front_canvas.height);
+};
+
+jai_imports.js_webgl_swap_buffers = (window, vsync) => {
+    if (wasm_pause() === 0) {
+        if (vsync) {
+            requestAnimationFrame(() => {
+                webgl_swap_buffers(window);
+                wasm_resume(1);
+            });
+        } else {
+            webgl_swap_buffers(window);
+            // we can't just call wasm_resume here, because the stack doesn't unwind until after js_webgl_swap_buffers returns for
+            // the first time. We define a yield_resume_channel in Runtime_Support.js that can be used in situations like this.
+            // This schedules the resume operation to happen as soon as possible. If we just called webgl_swap_buffers without
+            // any async stuff the browser would hang and we would not be able to render anything.
+            yield_resume_channel.port2.postMessage(1)
+        }
+    }
+};
+
+jai_imports.glReadBuffer = (src) => { gl.readBuffer(src); };
+jai_imports.glViewport = (x, y, width, height) => { gl.viewport(x, y, width, height); };
+jai_imports.glScissor = (x, y, width, height) => { gl.scissor(x, y, width, height); };
+jai_imports.glCreateProgram = () => { return reserve_object_handle(gl.createProgram()); };
+jai_imports.glCreateShader = (typ) => { return reserve_object_handle(gl.createShader(typ)); };
+jai_imports.glAttachShader = (program, shader) => { gl.attachShader(get_object_from_handle(program), get_object_from_handle(shader)); };
+jai_imports.glLinkProgram = (program) => { gl.linkProgram(get_object_from_handle(program)); };
+jai_imports.glDeleteShader = (shader) => { gl.deleteShader(get_object_from_handle(shader)); };
+jai_imports.glBindTexture = (target, texture) => { gl.bindTexture(target, get_object_from_handle(texture)); };
+jai_imports.glClearColor = (r, g, b, a) => { gl.clearColor(r, g, b, a); };
+jai_imports.glClear = (mask) => { gl.clear(mask); };
+jai_imports.glDepthMask = (flag) => { gl.depthMask(flag); };
+jai_imports.glEnable = (cap) => { gl.enable(cap); };
+jai_imports.glDisable = (cap) => { gl.disable(cap); };
+jai_imports.glUseProgram = (program) => { gl.useProgram(get_object_from_handle(program)); };
+jai_imports.glUniformBlockBinding = (program, index, binding) => { gl.uniformBlockBinding(get_object_from_handle(program), index, binding); };
+jai_imports.glUniform1i = (loc, v) => { gl.uniform1i(get_object_from_handle(loc), v); };
+jai_imports.glEnableVertexAttribArray = (index) => { gl.enableVertexAttribArray(index); };
+jai_imports.glVertexAttribPointer = (index, size, typ, norm, stride, p) => { gl.vertexAttribPointer(index, size, typ, norm, stride, Number(p)); };
+jai_imports.glVertexAttribIPointer = (index, size, typ, stride, offset) => { gl.vertexAttribIPointer(index, size, typ, stride, Number(offset)); };
+jai_imports.glDrawArrays = (mode, first, count) => { gl.drawArrays(mode, first, count); };
+jai_imports.glDrawElements = (mode, count, typ, offset) => { gl.drawElementsInstanced(mode, count, typ, Number(offset), 1); };
+jai_imports.glTexParameteri = (target, pname, param) => { gl.texParameteri(target, pname, param); };
+jai_imports.glTexParameterf = (target, pname, param) => { gl.texParameterf(target, pname, param); };
+jai_imports.glPixelStorei = (pname, param) => { gl.pixelStorei(pname, param); };
+jai_imports.glActiveTexture = (texture) => { gl.activeTexture(texture); };
+jai_imports.glBlendFunc = (s,d) => { gl.blendFunc(s, d); };
+jai_imports.glFlush = () => { gl.flush(); };
+jai_imports.glCompileShader = (shader) => { gl.compileShader(get_object_from_handle(shader)); };
+jai_imports.glGetIntegerv   = (pname, data) => { new DataView(jai_exports.memory.buffer).setInt32(Number(data), gl.getParameter(pname), true); };
+jai_imports.glGetShaderiv   = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getShaderParameter(get_object_from_handle(shader), pname), true); };
+jai_imports.glGetProgramiv  = (shader, pname, out_param) => { new DataView(jai_exports.memory.buffer).setInt32(Number(out_param), gl.getProgramParameter(get_object_from_handle(shader), pname), true); };
+jai_imports.glFramebufferTexture2D = (target, attachment, textarget, handle, level) => { gl.framebufferTexture2D(target, attachment, textarget, get_object_from_handle(handle), level); };
+
+jai_imports.glGetAttribLocation = (program, name_count, name_data, name_is_constant) => {
+    const prog = get_object_from_handle(program);
+    const name = copy_string_to_js(name_count, name_data, name_is_constant);
+    const result = gl.getAttribLocation(prog, name);
+    return result;
+};
+
+// Uniform locations are not handles in normal GL, but an actual index. WebGL is special in that it makes the location a proper object, so we have to do this sillyness
+// in order to not leak handles. The worst part is that the vertex attributes above are just indices, meaning the uniforms could be the same if they wanted. Epic fail!
+jai_imports.glGetUniformLocation = (program, name_count, name_data, name_is_constant) => {
+    const prog = get_object_from_handle(program);
+    const name = copy_string_to_js(name_count, name_data, name_is_constant);
+    for (let i = 0; i < jai_handle_to_js_object.length; i++) {
+        const obj = jai_handle_to_js_object[i];
+        if (typeof(obj) === "object" && obj.webgl_uniform_prog === prog && obj.webgl_uniform_name === name) {
+            return i+1;
+        }
+    }
+    const loc = gl.getUniformLocation(prog, name);
+    loc.webgl_uniform_name = name;
+    loc.webgl_uniform_prog = prog;
+    return reserve_object_handle(loc);
+};
+
+jai_imports.glBindFramebuffer = (target, buffer) => { gl.bindFramebuffer(target, get_object_from_handle(buffer)); };
+jai_imports.glBindVertexArray = (array) => { gl.bindVertexArray(get_object_from_handle(array)); };
+jai_imports.glBindBuffer = (target, buffer) => { gl.bindBuffer(target, get_object_from_handle(buffer)); };
+jai_imports.glBindBufferBase = (target, index, buffer) => { gl.bindBufferBase(target, index, get_object_from_handle(buffer)); };
+jai_imports.glBufferData = (target, size, data, usage) => { gl.bufferData(target, (data === 0n) ? Number(size) : new DataView(jai_exports.memory.buffer, Number(data), Number(size)), usage); };
+jai_imports.glBufferSubData = (target, offset, size, _data) => { gl.bufferSubData(target, Number(offset), new DataView(jai_exports.memory.buffer, Number(_data), Number(size))); };
+jai_imports.glGetBufferSubData = (target, offset, size, data) => {
+    const memory = new Uint8Array(jai_exports.memory.buffer, Number(data), Number(size));
+    gl.getBufferSubData(target, Number(offset), memory);
+};
+
+jai_imports.glGenVertexArrays = (n, arrays) => {
+    const view = new DataView(jai_exports.memory.buffer);
+    for (let i = 0; i < n; i++) {
+        const handle = reserve_object_handle(gl.createVertexArray());
+        view.setUint32(Number(arrays) + i * 4, handle, true);
+    }
+};
+
+jai_imports.glGenFramebuffers = (n, buffers) => {
+    const view = new DataView(jai_exports.memory.buffer);
+    for (let i = 0; i < n; i++) {
+        const handle = reserve_object_handle(gl.createFramebuffer());
+        view.setUint32(Number(buffers) + i * 4, handle, true);
+    }
+};
+
+jai_imports.glGenBuffers = (n, buffers) => {
+    const view = new DataView(jai_exports.memory.buffer);
+    for (let i = 0; i < n; i++) {
+        const handle = reserve_object_handle(gl.createBuffer());
+        view.setUint32(Number(buffers) + i * 4, handle, true);
+    }
+};
+
+jai_imports.glDeleteBuffers = (n, buffers) => {
+    const view = new DataView(jai_exports.memory.buffer); // TODO: all of these could just create a Uint32Array instead of doing this....
+    for (let i = 0; i < n; i++) {
+        const handle = view.getUint32(Number(buffers) + i * 4, true);
+        const buffer = get_object_from_handle(handle);
+        gl.deleteBuffer(buffer);
+        release_object_handle(handle);
+    }
+};
+
+jai_imports.glGenTextures = (n, buffers) => {
+    const view = new DataView(jai_exports.memory.buffer);
+    for (let i = 0; i < n; i++) {
+        const handle = reserve_object_handle(gl.createTexture());
+        view.setUint32(Number(buffers) + i * 4, handle, true);
+    }
+};
+
+jai_imports.glShaderSource = (_shader, count, strings_data, lengths_data) => {
+    const shader = get_object_from_handle(_shader);
+    const view = new DataView(jai_exports.memory.buffer);
+    
+    let source = "";
+    for (let i = 0; i < count; i++) {
+        const count  = view.getInt32(Number(lengths_data) + i * 4, true);
+        const data   = view.getBigInt64(Number(strings_data) + i * 8, true);
+        
+        // Technically it is very likely that this string is actually constant, but in order to 
+        // know that for sure we would have to pass an array of is_constants (which we still could
+        // at some point). We do not do this right now because we would only load constant shaders
+        // once in a real program. Right?
+        source += copy_string_to_js(count, data, false) + "\n";
+    }
+    gl.shaderSource(shader, source);
+};
+
+
+jai_imports.glGetShaderInfoLog = (_shader, length_ptr, data_ptr) => {
+    const shader = get_object_from_handle(_shader);
+    const info = gl.getShaderInfoLog(shader);
+    throw `TODO: copy string and print \n\n${info}`;
+};
+
+
+
+jai_imports.glGetUniformBlockIndex = (program, name_count, name_data, name_is_constant) => {
+    return gl.getUniformBlockIndex(get_object_from_handle(program), copy_string_to_js(name_count, name_data, name_is_constant));
+};
+
+jai_imports.glUniformMatrix4fv = (_location, count, transpose, value_ptr) => {
+    if (count !== 1) throw "@Incomplete handle packed array of matrices";
+    gl.uniformMatrix4fv(get_object_from_handle(_location), transpose, new Float32Array(jai_exports.memory.buffer, Number(value_ptr), 16));
+};
+
+jai_imports.glTexImage2D = (target, level, internal_format, width, height, border, format, typ, pixels) => {
+    const components   = gl_get_components_from_format(internal_format);
+    const element_size = gl_get_size_from_type(typ);
+    const data = new Uint8Array(jai_exports.memory.buffer, Number(pixels), width*height*components*element_size);
+    gl.texImage2D(target, level, internal_format, width, height, border, format, typ, data);
+};
+
+jai_imports.glReadPixels = (x, y, width, height, format, type, offset) => {
+    if (offset !== 0n) throw "@Incomplete we can currently only read from the base of the pixel pack buffer sorry!";
+    gl.readPixels(x, y, width, height, format, type, Number(offset));
+}
+
+// switch 
+// case gl.ALPHA: throw "unhandled type ALPHA"
+// case gl.RGB: throw "unhandled type RGB"
+// case gl.RGBA: throw "unhandled type RGBA"
+// case gl.RED: throw "unhandled type RED"
+// case gl.RG: throw "unhandled type RG"
+// case gl.RED_INTEGER: throw "unhandled type RED_INTEGER"
+// case gl.RG_INTEGER: throw "unhandled type RG_INTEGER"
+// case gl.RGB_INTEGER: throw "unhandled type RGB_INTEGER"
+// case gl.RGBA_INTEGER: throw "unhandled type RGBA_INTEGER"
+
+const gl_get_components_from_format = (format) => {
+    switch (format) {
+    case gl.RGB8:  return 3;
+    case gl.RGBA8: return 4;
+    default: throw `@Incomplete Unsupported texture glformat ${format}`
+    }
+};
+
+const gl_get_size_from_type = (type) => {
+    switch (type) {
+    case gl.UNSIGNED_BYTE: return 1;
+    default: throw `@Incomplete Unsupported gl element type ${type}`;
+    }
 };
     
 

@@ -30,6 +30,10 @@ templates: {
             jump_height:                3.5,
             jump_release_height:        0.3,
             
+            ledge_jump_height:          2.5,
+            long_jump_height:           1.5,
+            long_jump_speed:            11,
+            
             run_speed:                  8.0,
             swimspeed:                  0.0,
             run_accel:                  0.2,

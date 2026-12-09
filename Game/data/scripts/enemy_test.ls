@@ -1,6 +1,6 @@
 update: {
     {
-        platform_range :: Vector2.{ 0, 1 }?;
+        platform_range :: Vector2.{ 0, 1 };
         
         cycle_lerp := cycle_over_random(time, 3, 7, true, true);
         
@@ -10,7 +10,7 @@ update: {
     
     fireball_id := find_entity_template_index_by_name("Fireball");
     
-    enemy_range :: Vector2.{ 1.5, 1.5 }?;
+    enemy_range :: Vector2.{ 1.5, 1.5 };
     input_vec2("enemy_range", enemy_range);
     
     circle_group := entity_group("orbiters");

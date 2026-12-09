@@ -24,8 +24,9 @@ default_entity_physics: {
 
 templates: {
     "Walker": {
-        palette: "enemy",
         uuid:       1,
+        palette: "enemy",
+        color_mod:  {3,3,3,1},
         
         flags: .DONT_WALK_OFF_LEDGES,
         
@@ -132,8 +133,9 @@ templates: {
     },
     
     "Floater": {
-        palette: "enemy",
         uuid:       3,
+        palette: "enemy",
+        color_mod:  {3,3,3,1},
         
         flags: .CAN_FLOAT,
         
@@ -146,16 +148,6 @@ templates: {
         
         collision_type:     .HURT,
         collision_size:     { 7/8, 7/8 },
-        
-        // animations: {
-        //     WALK: {
-        //         flags:  .LOOP,
-        //         frames: {
-        //             { offset: {-8,-9}, clip: { 0,48,16,16}, duration: 0.1 },
-        //             { offset: {-8,-9}, clip: {16,48,16,16}, duration: 0.1 },
-        //         }
-        //     }
-        // },
         
         animations: {
             WALK: {
@@ -177,8 +169,9 @@ templates: {
     },
     
     "Buzzer": {
-        palette: "enemy",
         uuid:       4,
+        palette: "enemy",
+        color_mod:  {3,3,3,1},
         
         flags: .CAN_FLOAT | .NO_COLLIDE_TILEMAP,
         

@@ -1991,6 +1991,7 @@ jai_imports.glDisable = (cap) => { gl.disable(cap); };
 jai_imports.glUseProgram = (program) => { gl.useProgram(get_object_from_handle(program)); };
 jai_imports.glUniformBlockBinding = (program, index, binding) => { gl.uniformBlockBinding(get_object_from_handle(program), index, binding); };
 jai_imports.glUniform1i = (loc, v) => { gl.uniform1i(get_object_from_handle(loc), v); };
+jai_imports.glUniform1f = (loc, v) => { gl.uniform1f(get_object_from_handle(loc), v); };
 jai_imports.glEnableVertexAttribArray = (index) => { gl.enableVertexAttribArray(index); };
 jai_imports.glVertexAttribPointer = (index, size, typ, norm, stride, p) => { gl.vertexAttribPointer(index, size, typ, norm, stride, Number(p)); };
 jai_imports.glVertexAttribIPointer = (index, size, typ, stride, offset) => { gl.vertexAttribIPointer(index, size, typ, stride, Number(offset)); };
